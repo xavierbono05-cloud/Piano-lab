@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Progressions d'accords expliquées pour le piano : voicings main gauche / main droite, partition, rythmiques, exercices et lecture de notes.">
+<title>Piano Lab</title>
+<meta name="claude:search" content="Application d'apprentissage du piano en français. Elle génère des progressions d'accords expliquées (fonctions, degrés, gammes), avec voicings deux mains sur un clavier, partition, rythmiques par style (stride, Alberti, montuno, boogie), accompagnement basse et batterie, exercices (renversements, gammes avec doigtés, indépendance des mains), lecture de notes, entraînement de l'oreille et clavier MIDI.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+  <span class="logo">🎹</span>
+  <h1>Piano Lab</h1>
+  <div class="sub" id="top-sub"></div>
+</header>
+
+<main>
+  <!-- ============ GRILLE ============ -->
+  <section class="panel on" id="p-prog">
+    <div class="card noprint quick">
+      <div class="qrow"><div class="sum" id="sum"></div><button class="btn" id="gen">✨ Nouvelle grille</button></div>
+      <details id="mine"><summary>✍️ Jouer mes propres accords</summary>
+        <p class="muted small">Tapez vos accords séparés par des espaces. Utilisez « | » pour séparer les mesures si une mesure contient 2 accords. Exemples : <code>C G Am F</code> · <code>Dm7 G7 | Cmaj7 | A7</code> · <code>Lam Fa Do Sol</code></p>
+        <textarea id="mine-txt" rows="2" placeholder="C G Am F" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
+        <div id="mine-err" class="small" style="color:#fca5a5"></div>
+        <button class="btn" id="mine-go">🎹 Analyser et jouer</button>
+      </details>
+      <details id="settings"><summary>⚙️ Réglages (instrument, niveau, style, méthode…)</summary>
+      <label class="lbl">Mon instrument</label>
+      <div class="gtr" id="inst"></div>
+      <label class="lbl">Mon niveau</label>
+      <div class="seg" id="lvl">
+        <button data-v="deb">Débutant</button><button data-v="int">Intermédiaire</button><button data-v="adv">Avancé</button>
+      </div>
+      <div class="grid2">
+        <div><label class="lbl" for="style">Style</label><select id="style"></select></div>
+        <div><label class="lbl" for="key">Tonalité</label><select id="key"></select></div>
+      </div>
+      <label class="lbl" for="method">Méthode harmonique</label>
+      <select id="method"></select>
+      <p class="muted small" id="method-desc"></p>
+      <div class="grid2">
+        <div><label class="lbl" for="nbars">Longueur</label>
+          <select id="nbars"><option value="4">4 mesures</option><option value="8" selected>8 mesures</option><option value="12">12 mesures</option><option value="16">16 mesures</option></select></div>
+        <div><label class="lbl" for="pattern">Rythmique</label><select id="pattern"></select></div>
+      </div>
+      <label class="lbl" for="labels">Sur les touches, afficher</label>
+      <select id="labels"><option value="iv">Le rôle dans l'accord (R, 3, 5, 7…)</option><option value="notes">Le nom des notes</option></select>
+      <div class="tip" id="gtip"></div>
+      </details>
+    </div>
+    <div id="result"></div>
+  </section>
+
+  <!-- ============ EXERCICES ============ -->
+  <section class="panel" id="p-exo">
+    <div class="card hl">
+      <h2>🎯 Mes exercices</h2>
+      <p class="muted">Ils sont construits à partir de votre grille actuelle : mêmes accords, même gamme, même rythmique. Changez de grille et les exercices changent avec elle.</p>
+      <div id="exo-ctx" class="small"></div>
+    </div>
+    <div id="exo-list"></div>
+  </section>
+
+  <!-- ============ OREILLE ============ -->
+  <section class="panel" id="p-ear">
+    <div class="card hl">
+      <h2>👂 Oreille et lecture</h2>
+      <p class="muted">Reconnaître à l'oreille, et lire vite les touches et la partition : c'est ce qui permet de relever un morceau, d'improviser et de déchiffrer.</p>
+      <div class="score" id="ear-score"></div>
+      <div class="btns" id="ear-modes"></div>
+    </div>
+    <div class="card" id="ear-area"><div class="empty">Choisissez un exercice ci-dessus.</div></div>
+  </section>
+
+  <!-- ============ OUTILS ============ -->
+  <section class="panel" id="p-tools">
+    <div class="card">
+      <h2>🎹 Clavier libre et reconnaissance d'accords</h2>
+      <p class="muted small">Jouez sur l'écran (plusieurs doigts), sur le clavier de l'ordinateur (rangée Q S D F G H J K, touches noires Z E T Y U) ou sur votre piano numérique en MIDI : l'application nomme l'accord et son renversement.</p>
+      <div class="fk-name"><span id="fk-name">–</span><small id="fk-info"></small></div>
+      <div class="kbw" id="fk"></div>
+      <div class="btns"><button class="btn sec sm" id="fk-down">◀ Octave</button><button class="btn sec sm" id="fk-up">Octave ▶</button><button class="btn sm" id="fk-midi">🔌 Connecter un clavier MIDI</button>
+        <label class="small chk"><input type="checkbox" id="fk-snd" checked> Son de l'appli</label></div>
+      <p class="small muted" id="midi-state"></p>
+    </div>
+    <div class="card">
+      <h2>📖 Dictionnaire d'accords</h2>
+      <div class="grid2"><select id="dc-root"></select><select id="dc-q"></select></div>
+      <div id="dc-out"></div>
+    </div>
+    <div class="card">
+      <h2>⏱ Métronome</h2>
+      <div class="row" style="justify-content:center" id="mt-row">
+        <div class="bpm" style="flex:none"><button data-d="-5">−5</button><button data-d="-1">−1</button><span id="mt-bpm">80 BPM</span><button data-d="1">+1</button><button data-d="5">+5</button></div>
+      </div>
+      <div class="btns" style="justify-content:center">
+        <button class="btn" id="mt-go">▶ Démarrer</button><button class="btn sec" id="mt-tap">👆 Tap tempo</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FAVORIS ============ -->
+  <section class="panel" id="p-fav">
+    <div class="card hl"><h2>⭐ Mes grilles</h2><p class="muted">Les grilles sauvegardées restent sur cet appareil, même hors connexion.</p></div>
+    <div id="fav-list"></div>
+  </section>
+</main>
+
+<div class="player" id="player">
+  <div class="in">
+    <button class="play" id="pl-play" aria-label="Lecture">▶</button>
+    <div class="bpm"><button data-d="-5">−</button><span id="pl-bpm">80 BPM</span><button data-d="5">+</button></div>
+    <button class="tg on" data-t="rh" title="Main droite">MD</button>
+    <button class="tg on" data-t="lh" title="Main gauche">MG</button>
+    <button class="tg" data-t="bass" title="Basse">𝄢</button>
+    <button class="tg on" data-t="drums" title="Batterie">🥁</button>
+    <button class="tg" data-t="metro" title="Métronome">⏱</button>
+  </div>
+</div>
+
+<nav class="nav">
+  <button class="on" data-p="prog"><span class="i">🎼</span>Grille</button>
+  <button data-p="exo"><span class="i">🎯</span>Exercices</button>
+  <button data-p="ear"><span class="i">👂</span>Oreille</button>
+  <button data-p="tools"><span class="i">🎹</span>Clavier</button>
+  <button data-p="fav"><span class="i">⭐</span>Favoris</button>
+</nav>
+<div class="toast" id="toast"></div>
+<div class="stage" id="stage" aria-hidden="true">
+  <div class="st-top">
+    <button class="st-x" id="st-x" aria-label="Fermer">✕</button>
+    <div class="st-pos" id="st-pos">Mesure 1 / 8</div>
+    <div class="st-beats" id="st-beats"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="st-main">
+    <div class="st-now"><div class="st-name" id="st-name">–</div><div class="st-dg" id="st-dg"></div><div class="st-scale" id="st-scale"></div></div>
+    <div class="st-next"><div class="st-lab">Ensuite</div><div class="st-nname" id="st-nname">–</div><div class="st-ndg" id="st-ndg"></div></div>
+  </div>
+  <div class="st-ctl">
+    <div class="row st-row">
+      <button class="play" id="st-play" aria-label="Lecture">▶</button>
+      <div class="bpm"><button data-d="-5">−</button><span id="st-bpm">80 BPM</span><button data-d="5">+</button></div>
+      <button class="tg on" data-st="rh" title="Main droite jouée par l'appli">MD</button>
+      <button class="tg on" data-st="lh" title="Main gauche jouée par l'appli">MG</button>
+      <button class="tg on" data-st="drums" title="Batterie">🥁</button>
+    </div>
+    <p class="small muted st-hint">Coupez « MD » ou « MG » : l'appli joue l'autre main, vous jouez celle-là.</p>
+    <details class="st-opt"><summary>🔁 Boucle et tempo progressif</summary>
+      <div class="row">
+        <label class="small">De la mesure <select id="st-from"></select></label>
+        <label class="small">à <select id="st-to"></select></label>
+      </div>
+      <div class="row">
+        <label class="small">Tempo progressif <select id="st-prog"><option value="0">Non</option><option value="2">+2 BPM par tour</option><option value="5">+5 BPM par tour</option></select></label>
+        <label class="small">jusqu'à <select id="st-max"></select></label>
+      </div>
+      <div class="small muted" id="st-info"></div>
+    </details>
+  </div>
+</div>
+<div class="sheet" id="sheet" aria-hidden="true"><div class="sheet-in" role="dialog" aria-modal="true"><button class="sheet-x" id="sheet-x" aria-label="Fermer">✕</button><div id="detail"></div></div></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
