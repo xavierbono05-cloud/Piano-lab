@@ -1,5 +1,5 @@
 import { K, PROFILE } from './store.js';
-import { toneName, KEYS, CHORDS, SCALES, mod12, noteName, simplify, enrich, roman, chordPcs, intervalLabel, intervalRole, scaleForChord, SHARP, FR, spellMidi, spellPlain, recognize, noteFr, inversionName } from './theory.js';
+import { D, toEnglish, toneName, KEYS, CHORDS, SCALES, mod12, noteName, simplify, enrich, roman, chordPcs, intervalLabel, intervalRole, scaleForChord, SHARP, FR, spellMidi, spellPlain, recognize, noteFr, inversionName } from './theory.js';
 import { profileFor, voiceProgression, alternatives, fingers } from './voicings.js';
 import { generate, METHODS } from './harmony.js';
 import { patternsFor, PATTERNS, barEvents, rhythmGrid } from './rhythm.js';
@@ -83,7 +83,7 @@ function renderSettings() {
   if (!STYLES[S.style]) S.style = rec[0];
   const opt = k => `<option value="${k}" ${S.style === k ? 'selected' : ''}>${STYLES[k].name}</option>`;
   $('#style').innerHTML = `<optgroup label="Conseillés : ${INSTS[S.inst].full}">${rec.map(opt).join('')}</optgroup><optgroup label="Autres styles">${Object.keys(STYLES).filter(k => !rec.includes(k)).map(opt).join('')}</optgroup>`;
-  $('#key').innerHTML = `<option value="auto">Auto (adaptée au niveau)</option>` + KEYS.map(k => `<option value="${k.pc}" ${String(S.key) === String(k.pc) ? 'selected' : ''}>${k.n} (${FR[k.n]})</option>`).join('');
+  $('#key').innerHTML = `<option value="auto">Auto (adaptée au niveau)</option>` + KEYS.map(k => `<option value="${k.pc}" ${String(S.key) === String(k.pc) ? 'selected' : ''}>${D(k.n)}</option>`).join('');
   $('#method').innerHTML = Object.entries(METHODS).map(([k, m]) => `<option value="${k}" ${S.method === k ? 'selected' : ''}>${m.name}</option>`).join('');
   $('#method-desc').textContent = METHODS[S.method].desc;
   $('#nbars').value = S.nbars;
@@ -94,7 +94,7 @@ function renderSettings() {
   const snd = SOUND[S.inst];
   $('#gtip').innerHTML = `<b>${INSTS[S.inst].full} · ${STYLES[S.style].name}</b><br>${snd[S.style] || snd._}<br><span class="small">🎧 À écouter : ${INFL[S.style] || ''}</span>` + (rec.includes(S.style) ? '' : `<br><i>Ce style n'est pas le terrain naturel de cet instrument, mais tout reste jouable.</i>`);
   $('#top-sub').innerHTML = `${INSTS[S.inst].name} · ${LVL_N[S.level]}`;
-  const keyTxt = S.key === 'auto' ? 'tonalité auto' : 'en ' + KEYS.find(k => String(k.pc) === String(S.key)).n;
+  const keyTxt = S.key === 'auto' ? 'tonalité auto' : 'en ' + D(KEYS.find(k => String(k.pc) === String(S.key)).n);
   $('#sum').innerHTML = `<b>${INSTS[S.inst].icon} ${INSTS[S.inst].name} · ${STYLES[S.style].name}</b><br>${LVL_N[S.level]} · ${METHODS[S.method].name} · ${keyTxt} · ${S.nbars} mes.`;
   save(K('settings'), S);
 }
@@ -196,18 +196,19 @@ function newSong(scroll = true) {
 
 // ------------------------------------------------------------ Affichage de la grille
 function keyLabel(s) {
-  const n = noteName(s.key, s.flat);
-  if (s.method === 'neo') return `départ sur ${n} (${FR[n] || n})`;
+  const n = nn(s.key, s.flat);
+  if (s.method === 'neo') return `départ sur ${n}`;
   if (s.method === 'custom') return `${n} ${s.mode === 'minor' ? 'mineur' : 'majeur'} (détectée)`;
   if (s.scale === 'phrygDom') return `${n} phrygien dominant`;
-  return `${n} ${s.mode === 'minor' ? 'mineur' : 'majeur'} (${FR[n] || n} ${s.mode === 'minor' ? 'mineur' : 'majeur'})`;
+  return `${n} ${s.mode === 'minor' ? 'mineur' : 'majeur'}`;
 }
 const kbOpts = c => ({ flat: c.fl ?? song.flat, labels: S.labels === 'notes' ? 'notes' : 'iv' });
 function miniKb(c) {
   const v = impro() ? { rh: c.vi.lh, lh: [] } : c.v;
   return voicingKeyboard(v, c.root, c.q, Object.assign({ lh: false, ww: 13, wh: 46, pad: 1, cls: 'mini', span: 22 }, kbOpts(c)));
 }
-const lhText = c => impro() ? 'accord · M.D. : impro' : 'M.G. ' + c.v.lh.map(m => noteName(m, c.fl ?? song.flat)).join('+');
+const lhText = c => impro() ? 'accord · M.D. : impro' : 'M.G. ' + c.v.lh.map(m => nn(m, c.fl ?? song.flat)).join('+');
+function nn(pc, flat) { return D(noteName(pc, flat)); }
 function songStaff(s, perLine = 4, mw = 150) {
   const meas = s.bars.map(b => ({ chords: b.chords.map(c => {
     const rn = c.name.replace(/^([A-G][#b]?).*$/, '$1');
@@ -221,10 +222,10 @@ function renderSong() {
   const scaleK = scaleForProgression(s);
   const barsHtml = s.bars.map((b, bi) => `<div class="bar ${b.chords.length > 1 ? 'two' : ''}" data-bar="${bi}"><span class="n">${bi + 1}</span>${b.chords.map(c => {
     const idx = s.chords.indexOf(c);
-    return `<button class="ch" data-i="${idx}" aria-label="Explorer ${esc(c.name)}"><span class="s">${esc(c.name)}</span>${miniKb(c)}<span class="lht">${esc(lhText(c))}</span><span class="meta"><span class="r">${esc(c.rn)}</span><span class="f f-${c.fn}">${FN_S[c.fn] || c.fn}</span></span></button>`;
+    return `<button class="ch" data-i="${idx}" aria-label="Explorer ${esc(D(c.name))}"><span class="s">${esc(D(c.name))}</span>${miniKb(c)}<span class="lht">${esc(lhText(c))}</span><span class="meta"><span class="r">${esc(c.rn)}</span><span class="f f-${c.fn}">${FN_S[c.fn] || c.fn}</span></span></button>`;
   }).join('')}</div>`).join('');
   const scaleHtml = scaleK ? `<div class="card"><h2>🎶 Gamme pour improviser (main droite)</h2>
-      <p><b>${noteName(s.key, s.flat)} ${SCALES[scaleK].name}</b> : ${SCALES[scaleK].iv.map(i => noteName(s.key + i, s.flat)).join(' – ')}</p>
+      <p><b>${nn(s.key, s.flat)} ${SCALES[scaleK].name}</b> : ${SCALES[scaleK].iv.map(i => nn(s.key + i, s.flat)).join(' – ')}</p>
       <div class="kbw">${scaleKeyboard(s.key, SCALES[scaleK].iv, { lo: 60 + mod12(s.key) - (mod12(s.key) > 6 ? 12 : 0), hi: 84 + mod12(s.key) - (mod12(s.key) > 6 ? 12 : 0), flat: s.flat, labels: S.labels === 'notes' ? 'notes' : 'deg', ww: 20, wh: 80 })}</div>
       ${degLegend()}
       <div class="btns"><button class="btn sec sm" id="play-scale">🔊 Écouter la gamme</button><button class="btn sec sm" id="go-scale">🎯 Doigtés de la gamme</button></div></div>`
@@ -332,17 +333,17 @@ function renderDetail() {
   const iv = CHORDS[c.q].iv;
   const fl = c.fl ?? song.flat;
   const rnm = c.name.replace(/^([A-G][#b]?).*$/, '$1');
-  const tones = iv.map(i => `<span class="tone" style="background:${roleColor(intervalRole(i))}">${toneName(c.root, i, c.q, rnm)} <small>${intervalLabel(i, c.q)}</small></span>`).join('');
+  const tones = iv.map(i => `<span class="tone" style="background:${roleColor(intervalRole(i))}">${D(toneName(c.root, i, c.q, rnm))} <small>${intervalLabel(i, c.q)}</small></span>`).join('');
   const sk = chordScale(c);
   const prof = profileFor(S.inst, S.style, S.level, c.q);
   const alts = alternatives(c, prof, 6);
   const altHtml = alts.map((v, i) => `<button data-a="${i}" class="${v.rh.join() === c.v.rh.join() ? 'on' : ''}">${voicingKeyboard(v, c.root, c.q, Object.assign({ lh: false, ww: 12, wh: 44, pad: 1 }, kbOpts(c)))}<span class="small">${esc(v.inv)}</span></button>`).join('');
-  const simplified = c.origQ !== c.q ? `<p class="muted small">Accord d'origine : ${noteName(c.root, song.flat)}${displayQ(c.origQ)} — simplifié pour votre niveau.</p>` : '';
+  const simplified = c.origQ !== c.q ? `<p class="muted small">Accord d'origine : ${nn(c.root, song.flat)}${displayQ(c.origQ)} — simplifié pour votre niveau.</p>` : '';
   const rn = c.name.replace(/^([A-G][#b]?).*$/, '$1');
   const staff = grandStaff([{ chords: [{ name: c.name, rh: c.v.rh.map(m => spellMidi(m, c.root, c.q, rn)), lh: c.v.lh.map(m => spellMidi(m, c.root, c.q, rn)), fgR: c.v.fingersRH.join('-'), fgL: c.v.fingersLH.join('-') }] }], { perLine: 1, mw: 120, numbers: false });
   const lo = 60 + mod12(c.root) - (mod12(c.root) > 6 ? 12 : 0);
   $('#detail').innerHTML = `
-    <h2>${esc(c.name)} <span class="muted" style="font-size:.9rem">· ${esc(c.rn)} · ${CHORDS[c.q].name}</span></h2>
+    <h2>${esc(D(c.name))} <span class="muted" style="font-size:.9rem">· ${esc(c.rn)} · ${CHORDS[c.q].name}</span></h2>
     <span class="f f-${c.fn}" style="display:inline-block;padding:2px 8px;border-radius:6px;color:#fff;font-weight:800;font-size:.75rem">${FN[c.fn] || c.fn}</span>
     <p>${esc(c.why || '')}</p>
     ${impro() ? `<div class="tip">🎷 <b>Mode impro</b> : la main gauche joue l'accord ci-dessous dans le médium, la main droite improvise avec la gamme proposée en bas de cette fiche.</div><div class="kbw">${voicingKeyboard(c.vi, c.root, c.q, Object.assign({ fingers: true, hands: true, cLabels: 'fr', ww: 20, wh: 84 }, kbOpts(c)))}</div><h3>En accompagnement (basse + accords)</h3>` : ''}
@@ -357,7 +358,7 @@ function renderDetail() {
     ${subsHtml(c)}
     <h3>Autres positions de la main droite</h3>
     <div class="alts" id="alts">${altHtml}</div>
-    <h3>Improviser sur cet accord : ${noteName(c.root, song.flat)} ${SCALES[sk].name}</h3>
+    <h3>Improviser sur cet accord : ${nn(c.root, song.flat)} ${SCALES[sk].name}</h3>
     <div class="kbw">${scaleKeyboard(c.root, SCALES[sk].iv, { lo, hi: lo + 24, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 74 })}</div>
     <p class="muted small">Touches colorées : les notes de l'accord (rouge = fondamentale, bleu = tierce, vert = quinte, orange = septième, violet = extensions). Touches grises : les autres notes de la gamme, pour passer d'une note de l'accord à l'autre.</p>`;
   $('#d-strum').onclick = () => audio.playChord(allNotes(V(c)), song.inst);
@@ -458,13 +459,13 @@ function nextChordAfter(bar, ci, from, to) {
   return song.bars[nb].chords[0];
 }
 function showStageChord(c, nx, bar) {
-  $('#st-name').textContent = c.name;
+  $('#st-name').textContent = D(c.name);
   $('#st-dg').innerHTML = voicingKeyboard(V(c), c.root, c.q, Object.assign({ fingers: true, hands: true, ww: 20, wh: 90 }, kbOpts(c)));
   if (impro()) {
     const sk = chordScale(c), lo = 60 + mod12(c.root) - (mod12(c.root) > 6 ? 12 : 0);
-    $('#st-scale').innerHTML = `<div class="st-lab">Main droite : improvisez avec ${noteName(c.root, c.fl ?? song.flat)} ${SCALES[sk].name}</div>` + scaleKeyboard(c.root, SCALES[sk].iv, { lo, hi: lo + 19, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 66 }) + '<div class="st-lab">touches colorées = notes de l\'accord (sûres sur les temps forts) · grises = notes de passage</div>';
+    $('#st-scale').innerHTML = `<div class="st-lab">Main droite : improvisez avec ${nn(c.root, c.fl ?? song.flat)} ${SCALES[sk].name}</div>` + scaleKeyboard(c.root, SCALES[sk].iv, { lo, hi: lo + 19, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 66 }) + '<div class="st-lab">touches colorées = notes de l\'accord (sûres sur les temps forts) · grises = notes de passage</div>';
   } else $('#st-scale').innerHTML = '';
-  $('#st-nname').textContent = nx ? nx.name : '';
+  $('#st-nname').textContent = nx ? D(nx.name) : '';
   $('#st-ndg').innerHTML = nx ? voicingKeyboard(impro() ? { rh: nx.vi.lh, lh: [] } : nx.v, nx.root, nx.q, Object.assign({ lh: false, ww: 12, wh: 50, pad: 1, span: 22 }, kbOpts(nx))) : '';
   $('#st-pos').textContent = `Mesure ${bar + 1} / ${song.bars.length}`;
   const m = $('.st-main'); m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash');
@@ -520,7 +521,7 @@ function sheetSVG() {
     const w = (cw - 24) / b.chords.length;
     b.chords.forEach((c, k) => {
       const cx = x + 12 + k * w;
-      cells += `<text x="${cx + w / 2}" y="${y + 50}" fill="#eef2ff" font-size="${b.chords.length > 1 ? 22 : 28}" font-weight="800" text-anchor="middle">${esc(c.name)}</text>`;
+      cells += `<text x="${cx + w / 2}" y="${y + 50}" fill="#eef2ff" font-size="${b.chords.length > 1 ? 22 : 28}" font-weight="800" text-anchor="middle">${esc(D(c.name))}</text>`;
       const kb = voicingKeyboard(V(c), c.root, c.q, { ww: 12, wh: 54, pad: 1, hands: false });
       const m = kb.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
       const dw = Math.min(w - 10, +m[1] * 0.9), dh = dw * (+m[2]) / (+m[1]);
@@ -593,7 +594,7 @@ function bindMine() {
   $('#mine-go').onclick = () => {
     const txt = $('#mine-txt').value;
     save(K('mine'), txt);
-    const { bars, errors } = parseProgression(txt);
+    const { bars, errors } = parseProgression(toEnglish(txt));
     $('#mine-err').innerHTML = errors.map(esc).join('<br>');
     if (!bars.length) return;
     const prog = analyze(bars);
@@ -618,7 +619,7 @@ function bindPlayer() {
 // ------------------------------------------------------------ Exercices
 function renderExercises() {
   if (!song) { $('#exo-list').innerHTML = '<div class="card empty">Générez d\'abord une grille dans l\'onglet Grille.</div>'; return; }
-  $('#exo-ctx').innerHTML = `Grille : <b>${esc(song.title)}</b> · ${esc(keyLabel(song))} · ${song.chords.map(c => esc(c.name)).filter((v, i, a) => a.indexOf(v) === i).join(' ')}`;
+  $('#exo-ctx').innerHTML = `Grille : <b>${esc(song.title)}</b> · ${esc(keyLabel(song))} · ${song.chords.map(c => esc(D(c.name))).filter((v, i, a) => a.indexOf(v) === i).join(' ')}`;
   const prog = getProgress();
   const list = exercisesFor(S.level);
   $('#exo-list').innerHTML = list.map((ex, i) => {
@@ -714,7 +715,7 @@ let mcUnsub = null;
 function bindMidiCheck(body, targets) {
   let i = 0, ok = 0;
   const t = body.querySelector('.mc-t'), p = body.querySelector('.mc-p');
-  const show = () => { t.textContent = targets[i].name; t.className = 'mc-t'; p.textContent = `Accord ${i + 1} / ${targets.length} · réussis : ${ok}`; };
+  const show = () => { t.textContent = D(targets[i].name); t.className = 'mc-t'; p.textContent = `Accord ${i + 1} / ${targets.length} · réussis : ${ok}`; };
   show();
   body.querySelector('[data-mc]').onclick = () => connectMidiUi();
   if (mcUnsub) mcUnsub();
@@ -723,7 +724,7 @@ function bindMidiCheck(body, targets) {
     const pcs = [...new Set(e.held.map(mod12))];
     const want = targets[i].pcs;
     if (want.every(x => pcs.includes(x)) && pcs.every(x => want.includes(x))) {
-      ok++; t.textContent = targets[i].name + ' ✓'; t.className = 'mc-t good';
+      ok++; t.textContent = D(targets[i].name) + ' ✓'; t.className = 'mc-t good';
       i = (i + 1) % targets.length;
       setTimeout(show, 700);
     } else if (e.type === 'on' && pcs.length >= want.length) { t.className = 'mc-t bad'; }
@@ -806,7 +807,7 @@ function earQuestion(mode) {
     good = labs[inv]; choices = labs;
     q = 'Regardez (et écoutez) l\'accord : quelle note est en bas ? La fondamentale, la tierce (1er renversement) ou la quinte (2e renversement) ?';
     const flat = [1, 3, 5, 8, 10].includes(r);
-    visual = () => `<p class="small">Accord de <b>${noteName(r, flat)}${qq}</b></p>` + keyboard(Math.min(...notes) - 3, Math.max(...notes) + 3, Object.fromEntries(notes.map(m => [m, { fill: '#38bdf8', label: noteName(m, flat) }])), { ww: 20, wh: 70 });
+    visual = () => `<p class="small">Accord de <b>${nn(r, flat)}${qq}</b></p>` + keyboard(Math.min(...notes) - 3, Math.max(...notes) + 3, Object.fromEntries(notes.map(m => [m, { fill: '#38bdf8', label: nn(m, flat) }])), { ww: 20, wh: 70 });
     play = () => audio.playChord(notes, inst);
   } else if (mode === 'keys') {
     const m = 48 + Math.floor(Math.random() * (S.level === 'deb' ? 24 : 36));
@@ -845,7 +846,7 @@ function earQuestion(mode) {
 let kbBase = 48, kbSound = true;
 function renderFreeKb() {
   const marks = {};
-  for (const m of midi.held) marks[m] = { fill: '#38bdf8', label: noteName(m, false) };
+  for (const m of midi.held) marks[m] = { fill: '#38bdf8', label: nn(m, false) };
   $('#fk').innerHTML = keyboard(kbBase, kbBase + 28, marks, { ww: 30, wh: 130, cLabels: 'fr', snap: false });
   const r = recognize([...midi.held], false);
   if (!r) { $('#fk-name').textContent = '–'; $('#fk-info').textContent = 'Jouez plusieurs notes : l\'accord est reconnu.'; return; }
@@ -853,7 +854,7 @@ function renderFreeKb() {
     const N = ['unisson','2de mineure','2de majeure','tierce mineure','tierce majeure','quarte','triton','quinte','6te mineure','6te majeure','7e mineure','7e majeure'];
     $('#fk-name').textContent = N[r.interval]; $('#fk-info').textContent = 'Intervalle'; return;
   }
-  $('#fk-name').textContent = r.name;
+  $('#fk-name').textContent = D(r.name);
   $('#fk-info').textContent = r.q !== null && r.q !== undefined ? `${CHORDS[r.q].name} · ${r.inversion}` : [...midi.held].sort((a, b) => a - b).map(m => noteFr(m)).join(' ');
 }
 function bindTools() {
@@ -878,7 +879,7 @@ function bindTools() {
   renderFreeKb();
   // dictionnaire d'accords
   const DQ = ['', 'm', '7', 'maj7', 'm7', 'm7b5', 'dim7', 'dim', 'aug', 'sus2', 'sus4', '6', 'm6', '9', 'maj9', 'm9', 'add9', '7sus4', '13', '7b9', '7#9', 'm11', '6/9', 'mMaj7', 'maj7#11'];
-  $('#dc-root').innerHTML = KEYS.map(k => `<option value="${k.pc}">${k.n} (${FR[k.n]})</option>`).join('');
+  $('#dc-root').innerHTML = KEYS.map(k => `<option value="${k.pc}">${D(k.n)}</option>`).join('');
   $('#dc-q').innerHTML = DQ.map(q => `<option value="${q}">${q || 'maj'} · ${CHORDS[q].name}</option>`).join('');
   const dict = () => {
     const r = +$('#dc-root').value, q = $('#dc-q').value;
@@ -894,7 +895,7 @@ function bindTools() {
       const v = { rh: notes, lh: [36 + r - (r > 7 ? 12 : 0)], fingersRH: fingers(notes, 'R'), fingersLH: [5] };
       rows.push(`<div class="kbi"><b>${k === 0 ? 'Position fondamentale' : k + (k === 1 ? 'er' : 'e') + ' renversement'}</b>${voicingKeyboard(v, r, q, { lh: false, fingers: true, ww: 16, wh: 60, pad: 1, flat, span: 22 })}<button class="btn sec sm" data-n="${notes.join(',')}">🔊</button></div>`);
     }
-    $('#dc-out').innerHTML = `<p><b>${esc(name)}</b> · ${CHORDS[q].name} : ${CHORDS[q].iv.map(i => `${toneName(r, i, q, noteName(r, flat))} (${intervalLabel(i, q)})`).join(' – ')}</p><div class="kbrow">${rows.join('')}</div>`;
+    $('#dc-out').innerHTML = `<p><b>${esc(D(name))}</b> · ${CHORDS[q].name} : ${CHORDS[q].iv.map(i => `${D(toneName(r, i, q, noteName(r, flat)))} (${intervalLabel(i, q)})`).join(' – ')}</p><div class="kbrow">${rows.join('')}</div>`;
   };
   $('#dc-root').onchange = dict; $('#dc-q').onchange = dict;
   $('#dc-out').onclick = e => { const b = e.target.closest('[data-n]'); if (b) audio.playChord(b.dataset.n.split(',').map(Number).concat([36 + +$('#dc-root').value]), S.inst); };
@@ -924,7 +925,7 @@ function saveFav() {
 function renderFavs() {
   const favs = load(K('favs'), []);
   if (!favs.length) { $('#fav-list').innerHTML = '<div class="card empty">Aucune grille sauvegardée. Appuyez sur ⭐ sous une grille pour la garder.</div>'; return; }
-  $('#fav-list').innerHTML = favs.map((f, i) => `<div class="card fav"><div class="t"><b>${esc(f.t)}</b><div class="muted small">${INSTS[f.S.inst]?.name || ''} · ${STYLES[f.S.style]?.name || ''} · ${esc(f.names.filter((v, k, a) => a.indexOf(v) === k).join(' '))}</div></div>
+  $('#fav-list').innerHTML = favs.map((f, i) => `<div class="card fav"><div class="t"><b>${esc(f.t)}</b><div class="muted small">${INSTS[f.S.inst]?.name || ''} · ${STYLES[f.S.style]?.name || ''} · ${esc(D(f.names.filter((v, k, a) => a.indexOf(v) === k).join(' ')))}</div></div>
     <button class="btn sm" data-o="${i}">Ouvrir</button><button class="btn sec sm" data-x="${i}">🗑</button></div>`).join('');
   $('#fav-list').onclick = e => {
     const o = e.target.closest('[data-o]'), x = e.target.closest('[data-x]');

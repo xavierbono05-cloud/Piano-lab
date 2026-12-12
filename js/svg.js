@@ -1,5 +1,5 @@
 // Dessins SVG : clavier de piano et portée (clé de sol + clé de fa).
-import { mod12, intervalLabel, intervalRole, noteName, accSym, toneName } from './theory.js';
+import { D, mod12, intervalLabel, intervalRole, noteName, accSym, toneName } from './theory.js';
 
 const ROLE_COL = { R:'#ef4444', '3':'#3b82f6', '5':'#10b981', '7':'#f59e0b', x:'#a855f7' };
 export const DEG_COL = { 0:'#ef4444', 1:'#14b8a6', 2:'#14b8a6', 3:'#3b82f6', 4:'#3b82f6', 5:'#ec4899', 6:'#ec4899', 7:'#10b981', 8:'#a855f7', 9:'#a855f7', 10:'#f59e0b', 11:'#f59e0b' };
@@ -60,7 +60,7 @@ export function voicingMarks(v, root, q, opts = {}) {
   const marks = {};
   const put = (notes, fingers, hand) => notes.forEach((m, i) => {
     const iv = mod12(m - root);
-    marks[m] = { fill: roleColor(intervalRole(iv)), label: opts.labels === 'notes' ? toneName(root, iv, q, noteName(root, opts.flat)) : intervalLabel(iv, q), finger: fingers ? fingers[i] : '', hand };
+    marks[m] = { fill: roleColor(intervalRole(iv)), label: opts.labels === 'notes' ? D(toneName(root, iv, q, noteName(root, opts.flat))) : intervalLabel(iv, q), finger: fingers ? fingers[i] : '', hand };
   });
   if (opts.lh !== false) put(v.lh, v.fingersLH, 'L');
   put(v.rh, v.fingersRH, 'R');
@@ -86,7 +86,7 @@ export function scaleKeyboard(tonicPc, scaleIv, opts = {}) {
     const inChord = chord && chord.includes(mod12(m));
     if (!inScale && !inChord) continue;
     const fill = inChord ? roleColor(intervalRole(mod12(m - opts.chordRoot))) : chord ? '#64748b' : DEG_COL[iv];
-    marks[m] = { fill, label: inChord ? intervalLabel(mod12(m - opts.chordRoot), opts.q) : opts.labels === 'notes' ? noteName(m, opts.flat) : SC_LAB[iv], finger: opts.fingerMap ? opts.fingerMap[m] : '' };
+    marks[m] = { fill, label: inChord ? intervalLabel(mod12(m - opts.chordRoot), opts.q) : opts.labels === 'notes' ? D(noteName(m, opts.flat)) : SC_LAB[iv], finger: opts.fingerMap ? opts.fingerMap[m] : '' };
   }
   return keyboard(lo, hi, marks, Object.assign({ fingers: !!opts.fingerMap }, opts));
 }
@@ -126,7 +126,7 @@ export function grandStaff(measures, opts = {}) {
       const cw = mw / M.chords.length;
       M.chords.forEach((c, ci) => {
         const cx = mx + ci * cw + cw / 2 + 4;
-        if (c.name) s += `<text x="${cx}" y="${y0 - 14}" class="st-c" text-anchor="middle">${esc(c.name)}</text>`;
+        if (c.name) s += `<text x="${cx}" y="${y0 - 14}" class="st-c" text-anchor="middle">${esc(D(c.name))}</text>`;
         const kind = opts.kind || (M.chords.length > 1 ? 'half' : 'whole');
         s += chordGlyphs(c.rh, cx, y0, TREBLE_TOP, kind, 34);
         s += chordGlyphs(c.lh, cx, yb, BASS_TOP, kind, 22);

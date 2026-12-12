@@ -1,6 +1,7 @@
 // « Ma grille » : lecture d'accords tapés par l'utilisateur, détection de la tonalité,
 // analyse harmonique de chaque accord et idées de substitutions.
-import { CHORDS, mod12, noteName } from './theory.js';
+import { CHORDS, mod12, noteName, D } from './theory.js';
+const nF = (r, f) => D(noteName(r, f));
 
 const ROOTS = { C:0, D:2, E:4, F:5, G:7, A:9, B:11, DO:0, RE:2, 'RÉ':2, MI:4, FA:5, SOL:7, LA:9, SI:11 };
 // Suffixes reconnus → qualité interne (du plus long au plus court)
@@ -47,10 +48,10 @@ export function parseProgression(text) {
     const chs = [];
     for (const t of toks) {
       const c = parseChord(t);
-      if (!c) errors.push(`« ${t} » n'est pas reconnu`);
+      if (!c) errors.push(`« ${D(t)} » n'est pas reconnu`);
       else chs.push(c);
     }
-    if (chs.length > 2) errors.push(`Mesure « ${rb.trim()} » : 2 accords maximum par mesure, les suivants sont ignorés.`);
+    if (chs.length > 2) errors.push(`Mesure « ${rb.trim().split(/\s+/).map(D).join(" ")} » : 2 accords maximum par mesure, les suivants sont ignorés.`);
     if (chs.length) bars.push(chs.slice(0, 2));
   }
   if (bars.length > 32) { errors.push('32 mesures maximum.'); bars.length = 32; }
@@ -123,7 +124,7 @@ export function analyze(bars) {
     c.off = o;
     if (e && e[0].includes(f)) { c.deg = e[1]; c.fn = e[2]; c.why = e[3]; return; }
     if (f === 'dom' && next && mod12(next.root - c.root) === 5) {
-      c.fn = 'sec'; c.why = `Dominante secondaire : elle se résout une quinte plus bas, sur ${noteName(next.root, c.flatSpelled)}. C'est une mini-cadence V7 → I vers cet accord.`; c.deg = 'V7/…'; return;
+      c.fn = 'sec'; c.why = `Dominante secondaire : elle se résout une quinte plus bas, sur ${nF(next.root, c.flatSpelled)}. C'est une mini-cadence V7 → I vers cet accord.`; c.deg = 'V7/…'; return;
     }
     if (f === 'dom' && next && mod12(next.root - c.root) === 11) {
       c.fn = 'tri'; c.why = 'Substitution tritonique : dominante placée un demi-ton au-dessus de l\'accord suivant (même triton que le V7 d\'origine).'; return;
@@ -141,9 +142,9 @@ export function analyze(bars) {
   const names = all.map(c => noteName(c.root, c.flatSpelled) + c.q);
   const inKey = all.filter(c => ['T','SD','D'].includes(c.fn)).length;
   const special = all.filter(c => !['T','SD','D'].includes(c.fn));
-  const kName = noteName(K.key, all[0].flatSpelled);
+  const kName = nF(K.key, all[0].flatSpelled);
   const why = `Tonalité détectée : ${kName} ${K.mode === 'major' ? 'majeur' : 'mineur'}. ${inKey} accord(s) sur ${all.length} appartiennent à cette tonalité.` +
-    (special.length ? ` Les autres apportent de la couleur : ${[...new Set(special.map(c => noteName(c.root, c.flatSpelled) + c.q))].join(', ')} (voir leur rôle en touchant chaque accord).` : ' Grille entièrement diatonique : tout sonne « dans la gamme ».');
+    (special.length ? ` Les autres apportent de la couleur : ${[...new Set(special.map(c => nF(c.root, c.flatSpelled) + c.q))].join(', ')} (voir leur rôle en touchant chaque accord).` : ' Grille entièrement diatonique : tout sonne « dans la gamme ».');
   return {
     method: 'custom', title: 'Ma grille', mode: K.mode, key: K.key, bars: outBars, why,
     tip: 'Touchez chaque accord pour voir son rôle et des idées de substitution. Essayez ensuite d\'en remplacer un pour entendre la différence.',
@@ -153,11 +154,11 @@ export function analyze(bars) {
 
 // Idées de substitutions pour un accord (affichées dans le détail)
 export function substitutions(c, next, flat) {
-  const n = (r, q) => noteName(r, flat) + q;
+  const n = (r, q) => nF(r, flat) + q;
   const f = family(c.q);
   const out = [];
   if (f === 'dom') {
-    out.push({ name: noteName(c.root + 6, true) + '7', why: 'Substitution tritonique : même triton, basse chromatique vers l\'accord suivant.' });
+    out.push({ name: nF(c.root + 6, true) + '7', why: 'Substitution tritonique : même triton, basse chromatique vers l\'accord suivant.' });
     out.push({ name: `${n(c.root + 7, 'm7')} → ${n(c.root, '7')}`, why: 'Précédez-le de son ii (« ii–V ») pour plus de mouvement.' });
     out.push({ name: n(c.root, '7sus4'), why: 'Version adoucie, sans triton : couleur néo-soul.' });
   } else if (f === 'maj') {

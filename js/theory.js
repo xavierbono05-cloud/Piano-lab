@@ -243,3 +243,17 @@ export function toneName(rootPc, semi, q, rootName) {
   if (!sp) return noteName(rootPc + semi, false);
   return sp.letter + ({ '-2':'bb', '-1':'b', '0':'', '1':'#', '2':'x' }[sp.acc]);
 }
+
+// ---------------------------------------------------------------- Affichage des noms en français (do, ré, mi…)
+const FRL = { C:'Do', D:'Ré', E:'Mi', F:'Fa', G:'Sol', A:'La', B:'Si' };
+const ACC_S = { '':'', '#':'♯', '♯':'♯', b:'♭', '♭':'♭', x:'𝄪', bb:'𝄫', '##':'𝄪' };
+// Convertit les noms anglais d'un nom d'accord ou de note : « Bbm7/D » → « Si♭m7/Ré »
+export function D(s) {
+  if (s === null || s === undefined) return s;
+  return String(s).replace(/(^|[\s\/(·,–-])([A-G])(bb|##|x|[#♯b♭])?(?![)A-Za-z]*\))/g, (m0, pre, l, a) => pre + FRL[l] + (ACC_S[a || ''] || ''));
+}
+// Saisie : accepte « Do Sol Lam Fa » (ou Ré, Re, Mi, Fa, Sol, La, Si) et convertit en notation anglaise
+const EN = { do:'C', re:'D', 'ré':'D', mi:'E', fa:'F', sol:'G', la:'A', si:'B' };
+export function toEnglish(s) {
+  return String(s).replace(/(^|[\s\/|,;])(do|ré|re|mi|fa|sol|la|si)(?=[#♯b♭]|[^a-zéèàù]|m|maj|min|dim|aug|sus|add|$)/gi, (m0, pre, n) => pre + EN[n.toLowerCase()]);
+}

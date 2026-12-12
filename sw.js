@@ -1,5 +1,5 @@
 // Service worker : l'app (et le son du piano) fonctionne hors connexion après la première visite.
-const CACHE = 'plab-v2';
+const CACHE = 'plab-v3';
 const SAMPLES = [];
 for (let o = 1; o <= 7; o++) for (const n of ['C', 'Ds', 'Fs', 'A']) SAMPLES.push('samples/' + n + o + '.mp3');
 SAMPLES.push('samples/C8.mp3');

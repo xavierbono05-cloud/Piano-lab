@@ -1,7 +1,7 @@
 import { K } from './store.js';
 // Exercices générés à partir de la grille en cours : mêmes accords, même gamme, même rythme.
 // Ils travaillent ce qui est propre au piano : renversements, indépendance des mains, doigtés, lecture.
-import { mod12, CHORDS, SCALES, noteName, spellMidi, spellPlain, intervalLabel } from './theory.js';
+import { D, mod12, CHORDS, SCALES, noteName, spellMidi, spellPlain, intervalLabel } from './theory.js';
 import { voicingKeyboard, scaleKeyboard, grandStaff, keyboard, roleColor } from './svg.js';
 import { fingers } from './voicings.js';
 
@@ -72,7 +72,7 @@ export const EXERCISES = [
     how: 'Posez les doigts indiqués (1 = pouce). Jouez chaque accord sur le temps 1 et tenez-le 4 temps. Repérez les notes communes : elles ne bougent pas d\'un accord à l\'autre.',
     build(song) {
       const cs = song.chords;
-      const items = uniqChords(song).map(c => ({ title: c.name, svg: voicingKeyboard({ rh: c.v.rh, lh: [], fingersRH: c.v.fingersRH }, c.root, c.q, { lh: false, fingers: true, ww: 16, wh: 64, pad: 1, span: 22 }), sub: c.v.inv }));
+      const items = uniqChords(song).map(c => ({ title: D(c.name), svg: voicingKeyboard({ rh: c.v.rh, lh: [], fingersRH: c.v.fingersRH }, c.root, c.q, { lh: false, fingers: true, ww: 16, wh: 64, pad: 1, span: 22 }), sub: c.v.inv }));
       const seq = cs.map((c, i) => ({ t: i * 8, midi: c.v.rh, d: 8 }));
       return { html: chordKbRow(items), seq, steps: 8, bpm: [50, 60, 70, 80, 90, 100], targets: cs.map(c => ({ name: c.name, pcs: [...new Set(c.v.rh.map(mod12))] })) };
     }
@@ -133,7 +133,7 @@ export const EXERCISES = [
       const notes = oct.map(m => ({ chords: [{ name: '', rh: [spellPlain(m, song.flat)], lh: [spellPlain(m - 24, song.flat)], fgR: fR[oct.indexOf(m)], fgL: fL[oct.indexOf(m)] }] }));
       const staff = grandStaff([{ chords: notes.map(n => n.chords[0]) }], { perLine: 1, mw: 420, kind: 'quarter', numbers: false });
       return {
-        html: `<p class="small"><b>${noteName(tonic, song.flat)} ${SCALES[sk].name}</b> · Main droite (en montant) :</p>${kbR}<p class="small">Main gauche (en montant) :</p>${kbL}<div class="staffw">${staff}</div>
+        html: `<p class="small"><b>${D(noteName(tonic, song.flat))} ${SCALES[sk].name}</b> · Main droite (en montant) :</p>${kbR}<p class="small">Main gauche (en montant) :</p>${kbL}<div class="staffw">${staff}</div>
           <p class="muted small">Les chiffres sont les doigts (1 = pouce, 5 = auriculaire). ${iv.length === 7 ? 'Repérez où le pouce passe sous la main : juste après le 3e ou le 4e doigt.' : 'Gamme de ' + iv.length + ' notes : le pouce passe plus souvent.'}</p>`,
         seq, steps: 8, bpm: [60, 70, 80, 90, 100, 110, 120]
       };
@@ -161,7 +161,7 @@ export const EXERCISES = [
         const marks = {};
         tones.forEach((i, k) => { marks[base + i] = { fill: roleColor(i === 0 ? 'R' : [3, 4].includes(i) ? '3' : [6, 7, 8].includes(i) ? '5' : '7'), label: intervalLabel(i, c.q), finger: k + 1 }; });
         marks[base + 12] = { fill: '#ef4444', label: 'R', finger: '1' };
-        return { title: c.name, svg: keyboard(base - 1, base + 13, marks, { fingers: true, ww: 16, wh: 60 }) };
+        return { title: D(c.name), svg: keyboard(base - 1, base + 13, marks, { fingers: true, ww: 16, wh: 60 }) };
       });
       return { html: chordKbRow(items), seq, steps: 16, bpm: [50, 60, 70, 80, 90, 100] };
     }
@@ -232,7 +232,7 @@ export const EXERCISES = [
         meas.push(b.chords[0]);
         b._impro = notes;
       });
-      const html = song.bars.map((b, bi) => `<span class="impro"><b>${esc(b.chords.map(c => c.name).join(' '))}</b> ${b._impro.map((m, k) => `<i class="${k % 2 ? '' : 'st'}">${noteName(m, song.flat)}</i>`).join(' ')}</span>`).join('');
+      const html = song.bars.map((b, bi) => `<span class="impro"><b>${esc(D(b.chords.map(c => c.name).join(' ')))}</b> ${b._impro.map((m, k) => `<i class="${k % 2 ? '' : 'st'}">${D(noteName(m, song.flat))}</i>`).join(' ')}</span>`).join('');
       const staffM = song.bars.map(b => ({ chords: b._impro.map((m, k) => ({ name: k === 0 ? b.chords[0].name : k === 4 && b.chords.length > 1 ? b.chords[1].name : '', rh: [spellPlain(m, song.flat)], lh: [] })) }));
       return { html: `<div class="staffw">${grandStaff(staffM, { perLine: 2, mw: 260, kind: 'quarter' })}</div><div class="imprw">${html}</div><p class="muted small">En gras : les temps forts (notes de l'accord). Une note par croche. Chaque fois que vous rouvrez l'exercice, une nouvelle mélodie est générée.</p>`, seq, steps: 8, bpm: [60, 70, 80, 90, 100] };
     }
@@ -265,11 +265,11 @@ export const EXERCISES = [
       const html = keys.map(k => {
         const d = mod12(k - song.key);
         const names = song.chords.map(c => noteName(c.root + d, [1, 3, 5, 8, 10].includes(mod12(song.key + d))) + c.name.replace(/^[A-G][#b]?/, '').replace(/\/[A-G][#b]?$/, ''));
-        return `<div class="tr"><b>En ${noteName(k, [1, 3, 5, 8, 10].includes(k))}</b> : ${names.map(esc).join(' · ')}</div>`;
+        return `<div class="tr"><b>En ${D(noteName(k, [1, 3, 5, 8, 10].includes(k)))}</b> : ${names.map(n => esc(D(n))).join(' · ')}</div>`;
       }).join('');
       const seq = [];
       keys.forEach((k, ki) => { const d = mod12(k - song.key); const dd = d > 6 ? d - 12 : d; song.chords.forEach((c, i) => seq.push({ t: (ki * song.chords.length + i) * 8, midi: c.v.rh.map(m => m + dd).concat([c.v.lh[0] + dd]), d: 8 })); });
-      return { html: `<p class="small">Grille d'origine : ${song.chords.map(c => esc(c.name)).join(' · ')} (degrés : ${song.chords.map(c => esc(c.rn)).join(' · ')})</p>${html}`, seq, steps: 8, bpm: [60, 70, 80, 90] };
+      return { html: `<p class="small">Grille d'origine : ${song.chords.map(c => esc(D(c.name))).join(' · ')} (degrés : ${song.chords.map(c => esc(c.rn)).join(' · ')})</p>${html}`, seq, steps: 8, bpm: [60, 70, 80, 90] };
     }
   }
 ];
