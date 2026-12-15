@@ -682,6 +682,9 @@ const AUTO = {
   cinema:{ library:4, neo:4, cliche:2, borrow:1 , pedal:3, sequence:1}, afro:{ library:6, modal:2 }, chanson:{ library:5, cliche:2, functional:2, borrow:1 , sequence:2, pedal:1}
 };
 
+// Méthodes cohérentes avec un style (pondérées)
+export function methodsFor(style) { return AUTO[style] || AUTO.pop; }
+
 export function generate({ style, method, bars, level, avoid = [] }) {
   let best = null;
   for (let attempt = 0; attempt < 12; attempt++) {

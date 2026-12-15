@@ -25,7 +25,8 @@
   <!-- ============ GRILLE ============ -->
   <section class="panel on" id="p-prog">
     <div class="card noprint quick">
-      <div class="qrow"><div class="sum" id="sum"></div><button class="btn" id="gen">✨ Nouvelle grille</button></div>
+      <div class="qrow"><div class="sum" id="sum"></div><button class="btn" id="gen">✨ Nouvelle grille</button><button class="btn dice" id="dice" title="Surprise : tire au hasard les réglages non verrouillés" aria-label="Surprise">🎲</button></div>
+      <div class="dice-note" id="dice-note"></div>
       <details id="mine"><summary>✍️ Jouer mes propres accords</summary>
         <p class="muted small">Tapez vos accords séparés par des espaces. Utilisez « | » pour séparer les mesures si une mesure contient 2 accords. Exemples : <code>C G Am F</code> · <code>Dm7 G7 | Cmaj7 | A7</code> · <code>Lam Fa Do Sol</code></p>
         <textarea id="mine-txt" rows="2" placeholder="Do Sol Lam Fa" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea>
@@ -33,23 +34,28 @@
         <button class="btn" id="mine-go">🎹 Analyser et jouer</button>
       </details>
       <details id="settings"><summary>⚙️ Réglages (instrument, niveau, style, méthode…)</summary>
-      <label class="lbl">Mon instrument</label>
+      <p class="muted small">🎲 Le dé tire au hasard tous les réglages <b>ouverts 🔓</b> et garde ceux que vous verrouillez <b>🔒</b> (touchez le cadenas). Le tirage reste cohérent pour un pianiste : style adapté au son choisi, tonalité adaptée au niveau (peu de touches noires en Débutant), tempo raisonnable.</p>
+      <label class="lbl wl">Mon instrument<button class="lk" data-lk="inst"></button></label>
       <div class="gtr" id="inst"></div>
-      <label class="lbl">Mon niveau</label>
+      <label class="lbl wl">Mon niveau<button class="lk" data-lk="level"></button></label>
       <div class="seg" id="lvl">
         <button data-v="deb">Débutant</button><button data-v="int">Intermédiaire</button><button data-v="adv">Avancé</button>
       </div>
       <div class="grid2">
-        <div><label class="lbl" for="style">Style</label><select id="style"></select></div>
-        <div><label class="lbl" for="key">Tonalité</label><select id="key"></select></div>
+        <div><label class="lbl wl" for="style">Style<button class="lk" data-lk="style"></button></label><select id="style"></select></div>
+        <div><label class="lbl wl" for="key">Tonalité<button class="lk" data-lk="key"></button></label><select id="key"></select></div>
       </div>
-      <label class="lbl" for="method">Méthode harmonique</label>
+      <div class="grid2">
+        <div><label class="lbl wl" for="mode">Mode<button class="lk" data-lk="mode"></button></label><select id="mode"><option value="auto">Auto (selon la grille)</option><option value="major">Majeur</option><option value="minor">Mineur</option></select></div>
+        <div><label class="lbl wl" for="tempo">Tempo<button class="lk" data-lk="tempo"></button></label><select id="tempo"></select></div>
+      </div>
+      <label class="lbl wl" for="method">Méthode harmonique<button class="lk" data-lk="method"></button></label>
       <select id="method"></select>
       <p class="muted small" id="method-desc"></p>
       <div class="grid2">
-        <div><label class="lbl" for="nbars">Longueur</label>
+        <div><label class="lbl wl" for="nbars">Longueur<button class="lk" data-lk="nbars"></button></label>
           <select id="nbars"><option value="4">4 mesures</option><option value="8" selected>8 mesures</option><option value="12">12 mesures</option><option value="16">16 mesures</option></select></div>
-        <div><label class="lbl" for="pattern">Rythmique</label><select id="pattern"></select></div>
+        <div><label class="lbl wl" for="pattern">Rythmique<button class="lk" data-lk="pattern"></button></label><select id="pattern"></select></div>
       </div>
       <label class="lbl" for="labels">Sur les touches, afficher</label>
       <select id="labels"><option value="iv">Le rôle dans l'accord (R, 3, 5, 7…)</option><option value="notes">Le nom des notes</option></select>
