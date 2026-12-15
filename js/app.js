@@ -1,11 +1,12 @@
 import { K, PROFILE } from './store.js';
 import { D, toEnglish, toneName, KEYS, CHORDS, SCALES, mod12, noteName, simplify, enrich, roman, chordPcs, intervalLabel, intervalRole, scaleForChord, SHARP, FR, spellMidi, spellPlain, recognize, noteFr, inversionName } from './theory.js';
 import { profileFor, voiceProgression, alternatives, fingers } from './voicings.js';
-import { generate, METHODS } from './harmony.js';
+import { generate, METHODS, methodsFor } from './harmony.js';
 import { patternsFor, PATTERNS, barEvents, rhythmGrid } from './rhythm.js';
 import * as audio from './audio.js';
 import { keyboard, voicingKeyboard, voicingMarks, scaleKeyboard, grandStaff, roleColor, DEG_LEGEND, isBlack } from './svg.js';
-import { exercisesFor, scaleForProgression, getProgress, saveProgress } from './exercises.js';
+import { exercisesFor, scaleForProgression, scaleFingering, getProgress, saveProgress } from './exercises.js';
+import { scaleOptions, gridScaleOptions, ALL_SCALES } from './scales.js';
 import { parseProgression, analyze, substitutions } from './custom.js';
 import * as midi from './midi.js';
 
@@ -51,11 +52,14 @@ const LVL_N = { deb:'Débutant', int:'Intermédiaire', adv:'Avancé' };
 
 // ------------------------------------------------------------ État
 const methodName = m => m === 'custom' ? 'Ma grille' : METHODS[m].name;
-const DEF = { inst:'grand', level:'deb', style:'pop', key:'auto', method:'auto', nbars:8, pattern:'auto', labels:'iv', hands:'acc' };
+const DEF = { inst:'grand', level:'deb', style:'pop', key:'auto', mode:'auto', tempo:'auto', method:'auto', nbars:8, pattern:'auto', labels:'iv', hands:'acc', locks:{ inst:true, level:true } };
+const LOCKS = ['inst','level','style','key','mode','tempo','method','nbars','pattern'];
+const LOCK_NAMES = { inst:'instrument', level:'niveau', style:'style', key:'tonalité', mode:'mode', tempo:'tempo', method:'méthode', nbars:'longueur', pattern:'rythmique' };
 const firstVisit = !localStorage.getItem(K('settings'));
 if (PROFILE) { const h = document.querySelector('header.top h1'); if (h) h.insertAdjacentHTML('afterend', `<span class="prof" title="Profil séparé : ses réglages et sa progression ne touchent pas au profil principal">profil ${PROFILE}</span>`); }
 let S = Object.assign({}, DEF, load(K('settings'), {}));
 if (!INSTS[S.inst]) S.inst = 'grand';
+S.locks = Object.assign({}, DEF.locks, S.locks || {});
 let song = null, selected = 0, playState = { rh:true, lh:true, bass: S.hands === 'impro', drums:true, metro:false }, bpm = 80;
 // Voicing affiché et joué : accompagnement (basse MG + accords MD) ou impro (accords MG, la MD libre pour la gamme)
 const impro = () => S.hands === 'impro';
@@ -87,6 +91,11 @@ function renderSettings() {
   $('#method').innerHTML = Object.entries(METHODS).map(([k, m]) => `<option value="${k}" ${S.method === k ? 'selected' : ''}>${m.name}</option>`).join('');
   $('#method-desc').textContent = METHODS[S.method].desc;
   $('#nbars').value = S.nbars;
+  $('#mode').value = S.mode;
+  const tempos = []; for (let t = 40; t <= 200; t += 5) tempos.push(t);
+  if (S.tempo !== 'auto' && !tempos.includes(+S.tempo)) tempos.push(+S.tempo), tempos.sort((a, b) => a - b);
+  $('#tempo').innerHTML = `<option value="auto">Auto (${autoBpm()} BPM)</option>` + tempos.map(t => `<option value="${t}" ${String(S.tempo) === String(t) ? 'selected' : ''}>${t} BPM</option>`).join('');
+  $$('.lk').forEach(b => { const on = !!S.locks[b.dataset.lk]; b.classList.toggle('on', on); b.textContent = on ? '🔒' : '🔓'; b.title = on ? 'Verrouillé : le dé n\'y touche pas' : 'Ouvert : le dé peut le changer'; });
   const pats = patternsFor(S.style, S.level);
   if (S.pattern !== 'auto' && !pats.find(p => p.id === S.pattern)) S.pattern = 'auto';
   $('#pattern').innerHTML = `<option value="auto">Variée (au hasard)</option>` + pats.map(p => `<option value="${p.id}" ${S.pattern === p.id ? 'selected' : ''}>${p.name}</option>`).join('');
@@ -94,8 +103,10 @@ function renderSettings() {
   const snd = SOUND[S.inst];
   $('#gtip').innerHTML = `<b>${INSTS[S.inst].full} · ${STYLES[S.style].name}</b><br>${snd[S.style] || snd._}<br><span class="small">🎧 À écouter : ${INFL[S.style] || ''}</span>` + (rec.includes(S.style) ? '' : `<br><i>Ce style n'est pas le terrain naturel de cet instrument, mais tout reste jouable.</i>`);
   $('#top-sub').innerHTML = `${INSTS[S.inst].name} · ${LVL_N[S.level]}`;
-  const keyTxt = S.key === 'auto' ? 'tonalité auto' : 'en ' + D(KEYS.find(k => String(k.pc) === String(S.key)).n);
-  $('#sum').innerHTML = `<b>${INSTS[S.inst].icon} ${INSTS[S.inst].name} · ${STYLES[S.style].name}</b><br>${LVL_N[S.level]} · ${METHODS[S.method].name} · ${keyTxt} · ${S.nbars} mes.`;
+  const keyTxt = S.key === 'auto' ? 'tonalité auto' : 'en ' + D(KEYS.find(k => String(k.pc) === String(S.key)).n) + (S.mode === 'minor' ? ' mineur' : S.mode === 'major' ? ' majeur' : '');
+  const modeTxt = S.mode === 'auto' || S.key !== 'auto' ? '' : S.mode === 'minor' ? ' · mineur' : ' · majeur';
+  const nLock = LOCKS.filter(k => S.locks[k]).length;
+  $('#sum').innerHTML = `<b>${INSTS[S.inst].icon} ${INSTS[S.inst].name} · ${STYLES[S.style].name}</b><br>${LVL_N[S.level]} · ${METHODS[S.method].name} · ${keyTxt}${modeTxt} · ${S.nbars} mes.${S.tempo !== 'auto' ? ' · ' + S.tempo + ' BPM' : ''}${nLock ? ` · 🔒${nLock}` : ''}`;
   save(K('settings'), S);
 }
 function bindSettings() {
@@ -107,7 +118,11 @@ function bindSettings() {
   $('#nbars').onchange = e => { S.nbars = +e.target.value; save(K('settings'), S); };
   $('#pattern').onchange = e => { S.pattern = e.target.value; save(K('settings'), S); };
   $('#labels').onchange = e => { S.labels = e.target.value; save(K('settings'), S); if (song) renderSong(); };
-  $('#gen').onclick = () => { $('#settings').open = false; newSong(); };
+  $('#mode').onchange = e => { S.mode = e.target.value; renderSettings(); };
+  $('#tempo').onchange = e => { S.tempo = e.target.value; renderSettings(); if (song) { bpm = S.tempo === 'auto' ? autoBpm() : +S.tempo; updateBpmLabels(); } };
+  $('#settings').addEventListener('click', e => { const b = e.target.closest('.lk'); if (!b) return; e.preventDefault(); e.stopPropagation(); S.locks[b.dataset.lk] = !S.locks[b.dataset.lk]; renderSettings(); });
+  $('#gen').onclick = () => { $('#settings').open = false; $('#dice-note').textContent = ''; newSong(); };
+  $('#dice').onclick = () => { const b = $('#dice'); b.classList.remove('roll'); void b.offsetWidth; b.classList.add('roll'); surprise(); };
   // première visite : on joue tout de suite, les réglages restent repliés
 }
 
@@ -143,6 +158,7 @@ function displayQ(q) { return q.replace('m7b5', 'm7♭5').replace('7b9', '7♭9'
 const FIG = c => c.slash === undefined || c.slash === null ? '' : ({ 3:'⁶', 4:'⁶', 7:'⁶₄', 6:'⁶₄', 8:'⁶₄', 10:'⁴₂', 11:'⁴₂' }[c.slash] || '');
 
 function buildSong(prog, keyPc, patternId) {
+  gridPick = null; detailPick = null;
   const flat = useFlat(keyPc, prog.mode);
   const chords = [];
   prog.bars.forEach((bar, bi) => bar.forEach((c, k) => {
@@ -182,13 +198,52 @@ function rebuildEvents(s) {
   });
 }
 
-function newSong(scroll = true) {
+function autoBpm() { return STYLES[S.style].bpm - (S.level === 'deb' ? 24 : S.level === 'int' ? 10 : 0); }
+// Génère une grille en respectant le mode demandé (majeur / mineur) quand c'est possible
+function genProg() {
+  let prog = null;
+  for (let i = 0; i < 30; i++) {
+    const p = generate({ style: S.style, method: S.method, bars: S.nbars, level: S.level, avoid: i < 15 ? history : [] });
+    if (S.mode === 'auto' || p.mode === S.mode) return p;
+    prog = prog || p;
+  }
+  toast(`Pas de grille ${S.mode === 'minor' ? 'mineure' : 'majeure'} avec ce style et cette méthode`);
+  return prog;
+}
+function pickW(w) { const e = Object.entries(w).filter(([, v]) => v > 0); let t = Math.random() * e.reduce((a, [, v]) => a + v, 0); for (const [k, v] of e) if ((t -= v) <= 0) return k; return e[0][0]; }
+// 🎲 Surprise : tire au hasard les réglages non verrouillés, en restant cohérent pour un pianiste
+function surprise() {
+  const L = S.locks;
+  if (!L.level) S.level = rnd(['deb', 'int', 'adv']);
+  const okStyles = INSTS[S.inst].styles;
+  if (!L.style && !L.inst) { S.inst = rnd(['grand', 'grand', 'grand', 'rhodes', 'organ', 'synth']); S.style = rnd(INSTS[S.inst].styles.filter(x => x !== S.style)) || S.style; }
+  else if (!L.style) S.style = rnd(okStyles.filter(x => x !== S.style)) || S.style;
+  else if (!L.inst) { const is = Object.keys(INSTS).filter(k => INSTS[k].styles.includes(S.style)); if (is.length) S.inst = rnd(is.length > 1 ? is.filter(k => k !== S.inst) : is); }
+  if (!L.method) S.method = pickW(methodsFor(S.style));
+  if (!L.nbars) S.nbars = rnd([4, 8, 8, 8, 12, 16]);
+  if (!L.pattern) S.pattern = 'auto';
+  if (!L.mode) S.mode = 'auto';
+  if (!L.key) S.key = 'auto';
+  if (!L.tempo) S.tempo = 'auto';
+  if (S.method === 'neo' && S.mode !== 'auto') S.method = 'auto';
+  newSong(true, true);
+  // fixe les valeurs tirées pour qu'elles soient visibles (et rejouables) dans les réglages
+  if (!L.mode) S.mode = song.mode;
+  if (!L.key) S.key = String(song.key);
+  if (!L.tempo) { const t = Math.round((autoBpm() + (Math.random() * 20 - 10)) / 5) * 5; bpm = Math.max(40, Math.min(200, t)); S.tempo = String(bpm); updateBpmLabels(); }
+  renderSettings();
+  const kept = LOCKS.filter(k => L[k]).map(k => LOCK_NAMES[k]);
+  $('#dice-note').textContent = `🎲 ${INSTS[S.inst].name} · ${STYLES[S.style].name} · ${keyLabel(song)} · ${bpm} BPM` + (kept.length ? ` — gardé : ${kept.join(', ')}` : '');
+}
+
+function newSong(scroll = true, fromDice = false) {
   audio.stop(); setPlayBtn(false);
-  const prog = generate({ style: S.style, method: S.method, bars: S.nbars, level: S.level, avoid: history });
+  if (!fromDice) $('#dice-note').textContent = '';
+  const prog = genProg();
   history = [prog.sig].concat(history.filter(h => h !== prog.sig)).slice(0, 40);
   save(K('hist'), history);
   song = buildSong(prog, chooseKey(prog));
-  bpm = STYLES[S.style].bpm - (S.level === 'deb' ? 24 : S.level === 'int' ? 10 : 0);
+  bpm = S.tempo === 'auto' ? autoBpm() : +S.tempo;
   selected = 0;
   renderSong();
   if (scroll) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -224,12 +279,20 @@ function renderSong() {
     const idx = s.chords.indexOf(c);
     return `<button class="ch" data-i="${idx}" aria-label="Explorer ${esc(D(c.name))}"><span class="s">${esc(D(c.name))}</span>${miniKb(c)}<span class="lht">${esc(lhText(c))}</span><span class="meta"><span class="r">${esc(c.rn)}</span><span class="f f-${c.fn}">${FN_S[c.fn] || c.fn}</span></span></button>`;
   }).join('')}</div>`).join('');
-  const scaleHtml = scaleK ? `<div class="card"><h2>🎶 Gamme pour improviser (main droite)</h2>
-      <p><b>${nn(s.key, s.flat)} ${SCALES[scaleK].name}</b> : ${SCALES[scaleK].iv.map(i => nn(s.key + i, s.flat)).join(' – ')}</p>
-      <div class="kbw">${scaleKeyboard(s.key, SCALES[scaleK].iv, { lo: 60 + mod12(s.key) - (mod12(s.key) > 6 ? 12 : 0), hi: 84 + mod12(s.key) - (mod12(s.key) > 6 ? 12 : 0), flat: s.flat, labels: S.labels === 'notes' ? 'notes' : 'deg', ww: 20, wh: 80 })}</div>
+  const gOpts = gridScaleOptions(s, scaleK);
+  if (!gOpts.find(o => o.sk === gridPick)) gridPick = scaleK;
+  const gCur = gOpts.find(o => o.sk === gridPick) || gOpts[0];
+  const gLo = 60 + mod12(s.key) - (mod12(s.key) > 6 ? 12 : 0);
+  const scaleHtml = scaleK && gCur ? `<div class="card" id="grid-scale"><h2>🎶 Gammes pour improviser (main droite)</h2>
+      ${gOpts.length > 1 ? `<p class="muted small">Plusieurs gammes marchent sur toute la grille : chacune donne une couleur différente. Touchez-en une pour la voir sur le clavier avec son doigté.</p>
+      <div class="sc-chips" id="grid-chips">${gOpts.map(o => `<button class="sc-chip ${o.sk === gCur.sk ? 'on' : ''}" data-sk="${o.sk}">${esc(o.name)}${o.main ? ' ★' : ''}</button>`).join('')}</div>` : ''}
+      <p><b>${nn(s.key, s.flat)} ${gCur.name}</b> : ${gCur.iv.map(i => nn(s.key + i, s.flat)).join(' – ')}</p>
+      ${scaleInfoHtml(gCur, s.key)}
+      <p class="small ${gCur.ok === gCur.total ? 'ok-t' : 'muted'}">${gCur.ok === gCur.total ? `✓ Convient à tous les accords de la grille.` : `Convient à ${gCur.ok} accord${gCur.ok > 1 ? 's' : ''} sur ${gCur.total}. Sur ${esc(gCur.bad.map(D).join(', '))}, changez de gamme ou visez les notes de l'accord.`}</p>
+      <div class="kbw">${scaleKeyboard(s.key, gCur.iv, { lo: gLo, hi: gLo + 24, flat: s.flat, labels: S.labels === 'notes' ? 'notes' : 'deg', ww: 20, wh: 80, fingerMap: fingerMapFor(gLo, gCur.iv) })}</div>
       ${degLegend()}
-      <div class="btns"><button class="btn sec sm" id="play-scale">🔊 Écouter la gamme</button><button class="btn sec sm" id="go-scale">🎯 Doigtés de la gamme</button></div></div>`
-    : `<div class="card"><h2>🎶 Improviser</h2><p>Ici la tonalité change à chaque accord : improvisez avec les notes de chaque accord (touchez un accord pour voir sa gamme).</p></div>`;
+      <div class="btns"><button class="btn sec sm" id="play-scale">🔊 Écouter la gamme</button><button class="btn sec sm" id="go-scale">🎯 Exercice de doigtés</button></div></div>`
+    : `<div class="card"><h2>🎶 Improviser</h2><p>Ici la tonalité change à chaque accord : improvisez avec les notes de chaque accord (touchez un accord pour voir ses gammes).</p></div>`;
 
   $('#result').innerHTML = `
     <div class="card hl">
@@ -290,7 +353,9 @@ function renderSong() {
   $('#b-img').onclick = exportImage;
   $('#b-stage').onclick = openStage;
   const ps = $('#play-scale');
-  if (ps) ps.onclick = () => { const iv = SCALES[scaleK].iv; const base = 60 + mod12(s.key) - (mod12(s.key) > 6 ? 12 : 0); audio.playMidiSeq(iv.map(i => base + i).concat([base + 12]), song.inst, 0.3); };
+  if (ps) ps.onclick = () => playScale(s.key, gCur.iv);
+  const gc = $('#grid-chips');
+  if (gc) gc.onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; gridPick = b.dataset.sk; const y = window.scrollY; renderSong(); window.scrollTo(0, y); playScale(s.key, (gOpts.find(o => o.sk === gridPick) || gCur).iv); };
   const gs = $('#go-scale');
   if (gs) gs.onclick = () => { goTab('exo'); const d = $('#exo-list details[data-id="scale"]'); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth' }); } };
   $('#player').classList.add('on');
@@ -309,6 +374,35 @@ function syncToggles() {
   $$('#stage .tg').forEach(x => x.classList.toggle('on', !!playState[x.dataset.st]));
 }
 
+let gridPick = null, detailPick = null;
+const improPick = {};
+const scaleBase = t => 60 + mod12(t) - (mod12(t) > 6 ? 12 : 0);
+function playScale(tonic, iv) { const base = scaleBase(tonic); const up = iv.map(i => base + i).concat([base + 12]); audio.playMidiSeq(up.concat(up.slice(0, -1).reverse()), song.inst, 0.24); }
+function chordScaleOpts(c) { return scaleOptions(c, song, chordScale(c), scaleForProgression(song), song.level === 'deb' ? 4 : 6); }
+// Doigté main droite sur une octave montante (pouce jamais sur une touche noire)
+function fingerMapFor(lo, iv) {
+  const notes = iv.map(i => lo + i).concat([lo + 12]);
+  const f = scaleFingering(notes, 'R');
+  if (!f.some(x => x)) return null;
+  if (f[0] !== 1 && !isBlack(notes[0]) && f[1] >= 2) f[0] = 1; // on part du pouce sur la tonique quand c'est possible
+  const m = {}; notes.forEach((n, i) => { m[n] = f[i]; });
+  return m;
+}
+// Repères propres au clavier : touches noires, position de la main
+function pianoHint(tonic, iv) {
+  const pcs = iv.map(i => mod12(tonic + i));
+  const nb = pcs.filter(p => isBlack(p)).length;
+  const fm = fingerMapFor(scaleBase(tonic), iv);
+  let t = nb === 0 ? 'Que des touches blanches.' : nb === pcs.length ? 'Que des touches noires : la main reste posée, idéal pour improviser sans regarder.' : `${nb} touche${nb > 1 ? 's' : ''} noire${nb > 1 ? 's' : ''} : ${pcs.filter(p => isBlack(p)).map(p => nn(p, song.flat)).join(', ')}.`;
+  if (fm) t += ' Doigté main droite au-dessus des touches (1 = pouce) : le pouce passe sous la main, jamais sur une touche noire.';
+  else t += ' Doigté libre : pas de pouce sur les touches noires, déplacez la main par petits groupes.';
+  return t;
+}
+function scaleInfoHtml(o, tonic) {
+  const out = o.out && o.out.length ? ` · notes hors tonalité : <b>${o.out.map(p => nn(p, song.flat)).join(', ')}</b>` : '';
+  const tags = (o.tags || []).map(t => `<span class="sc-tag">${esc(t)}</span>`).join('');
+  return `<div class="sc-info">${tags}<div><b>Couleur :</b> ${esc(o.color)}${out}</div><div><b>Quand :</b> ${esc(o.when)}</div><div><b>Au clavier :</b> ${esc(pianoHint(tonic, o.iv))}</div></div>`;
+}
 function degLegend() {
   return `<div class="legend">${DEG_LEGEND.map(([l, c, n]) => `<span><i style="background:${c}"></i>${l} ${n}</span>`).join('')}</div>`;
 }
@@ -320,6 +414,7 @@ function subsHtml(c) {
 }
 const allNotes = v => v.lh.concat(v.rh);
 function openSheet(i) {
+  if (i !== selected) detailPick = null;
   selected = i;
   renderDetail();
   $('#sheet').classList.add('on'); $('#sheet').setAttribute('aria-hidden', 'false');
@@ -334,7 +429,8 @@ function renderDetail() {
   const fl = c.fl ?? song.flat;
   const rnm = c.name.replace(/^([A-G][#b]?).*$/, '$1');
   const tones = iv.map(i => `<span class="tone" style="background:${roleColor(intervalRole(i))}">${D(toneName(c.root, i, c.q, rnm))} <small>${intervalLabel(i, c.q)}</small></span>`).join('');
-  const sk = chordScale(c);
+  const sOpts = chordScaleOpts(c);
+  const sCur = sOpts.find(o => o.sk === detailPick) || sOpts[0];
   const prof = profileFor(S.inst, S.style, S.level, c.q);
   const alts = alternatives(c, prof, 6);
   const altHtml = alts.map((v, i) => `<button data-a="${i}" class="${v.rh.join() === c.v.rh.join() ? 'on' : ''}">${voicingKeyboard(v, c.root, c.q, Object.assign({ lh: false, ww: 12, wh: 44, pad: 1 }, kbOpts(c)))}<span class="small">${esc(v.inv)}</span></button>`).join('');
@@ -358,11 +454,16 @@ function renderDetail() {
     ${subsHtml(c)}
     <h3>Autres positions de la main droite</h3>
     <div class="alts" id="alts">${altHtml}</div>
-    <h3>Improviser sur cet accord : ${nn(c.root, song.flat)} ${SCALES[sk].name}</h3>
-    <div class="kbw">${scaleKeyboard(c.root, SCALES[sk].iv, { lo, hi: lo + 24, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 74 })}</div>
+    <h3>Improviser sur cet accord (main droite) : ${sOpts.length} gamme${sOpts.length > 1 ? 's' : ''} possible${sOpts.length > 1 ? 's' : ''}</h3>
+    <div class="sc-chips" id="d-chips">${sOpts.map(o => `<button class="sc-chip ${o.sk === sCur.sk ? 'on' : ''}" data-sk="${o.sk}">${esc(nn(c.root, fl))} ${esc(o.name)}</button>`).join('')}</div>
+    ${scaleInfoHtml(sCur, c.root)}
+    <p class="small">${sCur.iv.map(i => nn(c.root + i, fl)).join(' – ')} <button class="btn sec sm" id="d-scale">🔊 Écouter</button></p>
+    <div class="kbw">${scaleKeyboard(c.root, sCur.iv, { lo, hi: lo + 24, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 74, fingerMap: fingerMapFor(lo, sCur.iv) })}</div>
     <p class="muted small">Touches colorées : les notes de l'accord (rouge = fondamentale, bleu = tierce, vert = quinte, orange = septième, violet = extensions). Touches grises : les autres notes de la gamme, pour passer d'une note de l'accord à l'autre.</p>`;
   $('#d-strum').onclick = () => audio.playChord(allNotes(V(c)), song.inst);
   $('#d-rh').onclick = () => audio.playChord(c.v.rh, song.inst);
+  $('#d-scale').onclick = () => playScale(c.root, sCur.iv);
+  $('#d-chips').onclick = e => { const b = e.target.closest('[data-sk]'); if (!b) return; detailPick = b.dataset.sk; const st = $('.sheet-in').scrollTop; renderDetail(); $('.sheet-in').scrollTop = st; const o = sOpts.find(x => x.sk === detailPick); if (o) playScale(c.root, o.iv); };
   $('#d-lh').onclick = () => audio.playChord(c.v.lh, song.inst);
   const n = song.chords.length;
   $('#d-prev').onclick = () => openSheet((selected - 1 + n) % n);
@@ -458,12 +559,17 @@ function nextChordAfter(bar, ci, from, to) {
   const nb = bar + 1 > to ? from : bar + 1;
   return song.bars[nb].chords[0];
 }
+let stageShown = null;
 function showStageChord(c, nx, bar) {
+  stageShown = [c, nx, bar];
   $('#st-name').textContent = D(c.name);
   $('#st-dg').innerHTML = voicingKeyboard(V(c), c.root, c.q, Object.assign({ fingers: true, hands: true, ww: 20, wh: 90 }, kbOpts(c)));
+  $('#stage').classList.toggle('imp', impro());
   if (impro()) {
-    const sk = chordScale(c), lo = 60 + mod12(c.root) - (mod12(c.root) > 6 ? 12 : 0);
-    $('#st-scale').innerHTML = `<div class="st-lab">Main droite : improvisez avec ${nn(c.root, c.fl ?? song.flat)} ${SCALES[sk].name}</div>` + scaleKeyboard(c.root, SCALES[sk].iv, { lo, hi: lo + 19, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 66 }) + '<div class="st-lab">touches colorées = notes de l\'accord (sûres sur les temps forts) · grises = notes de passage</div>';
+    const opts = chordScaleOpts(c), pk = c.root + ':' + c.q;
+    const cur = opts.find(o => o.sk === improPick[pk]) || opts[0];
+    const lo = 60 + mod12(c.root) - (mod12(c.root) > 6 ? 12 : 0);
+    $('#st-scale').innerHTML = `<div class="st-lab">Main droite : improvisez avec ${nn(c.root, c.fl ?? song.flat)} ${cur.name}</div>` + (opts.length > 1 ? `<div class="sc-chips imp-chips" data-pk="${pk}">${opts.map(o => `<button class="sc-chip ${o.sk === cur.sk ? 'on' : ''}" data-sk="${o.sk}">${esc(o.name)}</button>`).join('')}</div>` : '') + scaleKeyboard(c.root, cur.iv, { lo, hi: lo + 19, flat: song.flat, chordPcs: chordPcs(c.root, c.q), chordRoot: c.root, q: c.q, ww: 18, wh: 66 }) + '<div class="st-lab">touches colorées = notes de l\'accord (sûres sur les temps forts) · grises = notes de passage</div>';
   } else $('#st-scale').innerHTML = '';
   $('#st-nname').textContent = nx ? D(nx.name) : '';
   $('#st-ndg').innerHTML = nx ? voicingKeyboard(impro() ? { rh: nx.vi.lh, lh: [] } : nx.v, nx.root, nx.q, Object.assign({ lh: false, ww: 12, wh: 50, pad: 1, span: 22 }, kbOpts(nx))) : '';
@@ -485,6 +591,11 @@ function stageBeat(bar, beat, from, to) {
 }
 function bindStage() {
   $('#st-x').onclick = closeStage;
+  $('#st-scale').onclick = e => {
+    const ch = e.target.closest('[data-sk]'); if (!ch) return;
+    improPick[ch.parentElement.dataset.pk] = ch.dataset.sk;
+    if (stageShown) showStageChord(...stageShown);
+  };
   $('#st-play').onclick = togglePlay;
   $$('#stage .bpm button').forEach(b => b.onclick = () => { bpm = Math.max(30, Math.min(240, bpm + +b.dataset.d)); updateBpmLabels(); if (!audio.isPlaying()) fillMax(); });
   $$('#stage .tg').forEach(b => b.onclick = () => {

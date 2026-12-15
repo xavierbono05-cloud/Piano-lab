@@ -321,3 +321,30 @@ svg.staff { display: block; width: 100%; min-width: 340px; height: auto; }
 .st-scale svg.kb { max-width: 460px; }
 
 .prof{font-size:.72rem;padding:2px 8px;border-radius:10px;background:#f59e0b33;color:#f59e0b;border:1px solid #f59e0b66;margin-left:6px}
+
+/* Gammes multiples */
+.sc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.sc-chip { font: inherit; font-size: .82rem; font-weight: 600; padding: 6px 11px; border-radius: 99px; background: #0d1426; border: 1px solid var(--line); color: var(--mut); cursor: pointer; }
+.sc-chip.on { color: var(--txt); border-color: var(--pri); background: rgba(56,189,248,.14); }
+.sc-info { background: #0d1426; border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; font-size: .88rem; margin: 6px 0; }
+.sc-info > div { margin-top: 2px; }
+.sc-tag { display: inline-block; font-size: .7rem; font-weight: 800; padding: 1px 7px; border-radius: 6px; background: rgba(16,185,129,.15); color: #6ee7b7; margin: 0 5px 3px 0; }
+.ok-t { color: #6ee7b7; }
+.imp-chips { justify-content: center; margin: 4px 0; }
+.imp-chips .sc-chip { padding: 4px 9px; font-size: .78rem; }
+
+/* Mode surprise : cadenas et dé */
+.lk { border: 0; background: transparent; cursor: pointer; font-size: .95rem; padding: 0 4px; margin-left: 4px; opacity: .55; vertical-align: middle; }
+.lk.on { opacity: 1; }
+label.lbl.wl { display: flex; align-items: center; }
+.btn.dice { font-size: 1.25rem; padding: 10px 13px; background: linear-gradient(135deg, #f59e0b, #d97706); }
+.dice-note { font-size: .82rem; color: #fde68a; margin-top: 8px; }
+.dice-note:empty { display: none; }
+@keyframes roll { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+.btn.dice.roll { animation: roll .45s ease-out; }
+.sc-fg { font-size: .82rem; color: #bae6fd; margin: 4px 0; }
+.st-scale .imp-chips { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.st-scale .imp-chips .sc-chip { flex: none; }
+.stage.imp .st-dg svg.kb { max-height: 22vh !important; }
+.stage.imp .st-scale svg.kb { max-height: 16vh; }
+.stage.imp .st-main { gap: 12px; }
